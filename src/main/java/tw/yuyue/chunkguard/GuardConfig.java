@@ -26,6 +26,8 @@ public final class GuardConfig {
     private static final boolean CEILING_DIMENSIONS = false;
     private static final boolean EXEMPT_OPS = false;
     private static final boolean LOG = true;
+    // 0 by default (user decision 2026-12-31): a server opens faster flight to clients only when its admin says so.
+    private static final double CLIENT_SPEED_LIMIT = 0.0;
 
     public static boolean enabled = ENABLED;
     /** Blocks per second above which a gliding player is parked. */
@@ -35,6 +37,8 @@ public final class GuardConfig {
     public static boolean ceilingDimensions = CEILING_DIMENSIONS;
     public static boolean exemptOps = EXEMPT_OPS;
     public static boolean log = LOG;
+    /** Blocks per second SpeedGrant tells listening clients they may glide at: 0 tells nothing, below 0 no limit. */
+    public static double clientSpeedLimit = CLIENT_SPEED_LIMIT;
 
     private static final String DEFAULT_FILE = """
             # High Speed Chunk Guard
@@ -66,6 +70,13 @@ public final class GuardConfig {
 
             # Write each park and resume to the server log.
             log: true
+
+            # Tell players' client mods how fast they may glide here, in blocks per second, so they can pass their
+            # own multiplayer limit (Origo 4.2.0 and later keeps under Mach 1, 314 b/s, unless the server says more).
+            # It only holds where players are parked (not for exempt operators, not under ceilings unless
+            # ceiling-dimensions is on). Keep start-speed under about 340, where vanilla pulls fast players back.
+            # 0 tells nothing (the default), -1 means no limit. Only for servers that trust players' movement.
+            client-speed-limit: 0
             """;
 
     private GuardConfig() {}
@@ -89,7 +100,7 @@ public final class GuardConfig {
             lines = List.of();
         }
         boolean on = ENABLED, ceiling = CEILING_DIMENSIONS, ops = EXEMPT_OPS, logging = LOG;
-        double start = START_SPEED, resume = RESUME_SPEED;
+        double start = START_SPEED, resume = RESUME_SPEED, grant = CLIENT_SPEED_LIMIT;
         int number = 0;
         for (String raw : lines) {
             number++;
@@ -110,6 +121,7 @@ public final class GuardConfig {
                     case "ceiling-dimensions" -> ceiling = bool(value);
                     case "exempt-ops" -> ops = bool(value);
                     case "log" -> logging = bool(value);
+                    case "client-speed-limit" -> grant = grant(value);
                     default -> problems.add("line " + number + ": unknown key " + key);
                 }
             } catch (IllegalArgumentException e) {
@@ -127,6 +139,7 @@ public final class GuardConfig {
         ceilingDimensions = ceiling;
         exemptOps = ops;
         log = logging;
+        clientSpeedLimit = grant;
         return problems;
     }
 
@@ -134,7 +147,9 @@ public final class GuardConfig {
     public static String summary() {
         return (enabled ? "on" : "off") + ", park above " + fmt(startSpeed) + " b/s, resume below "
                 + fmt(resumeSpeed) + " b/s" + (ceilingDimensions ? ", also under ceilings" : "")
-                + (exemptOps ? ", operators exempt" : "");
+                + (exemptOps ? ", operators exempt" : "")
+                + (clientSpeedLimit == 0 ? "" : clientSpeedLimit < 0 ? ", clients may glide at any speed"
+                        : ", clients may glide at " + fmt(clientSpeedLimit) + " b/s");
     }
 
     static String fmt(double value) {
@@ -171,6 +186,19 @@ public final class GuardConfig {
             case "false", "no", "off" -> false;
             default -> throw new IllegalArgumentException("must be true or false, not \"" + value + "\"");
         };
+    }
+
+    /** client-speed-limit: -1 for no limit, 0 for none, or a speed above 0 in blocks per second. */
+    private static double grant(String value) {
+        double v;
+        try {
+            v = Double.parseDouble(value);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("must be a number, not \"" + value + "\"");
+        }
+        if (v == -1 || v == 0) return v;
+        if (!(v > 0) || Double.isInfinite(v)) throw new IllegalArgumentException("must be -1, 0 or above 0, not " + value);
+        return v;
     }
 
     private static double speed(String value) {

@@ -1,6 +1,6 @@
 # High Speed Chunk Guard
 
-![Version](https://img.shields.io/badge/version-1.0.0-2563eb)
+![Version](https://img.shields.io/badge/version-1.1.0-2563eb)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 ![Fabric](https://img.shields.io/badge/Fabric-server-475569)
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.20.4-16a34a)
@@ -23,12 +23,13 @@ High Speed Chunk Guard 是 Minecraft Java 1.20.4 的 Fabric 伺服器模組, 給
 - 放回: 速度低於 `resume-speed` (預設每秒 67 格), 落地, 不再滑翔, 5 秒沒有移動封包或下線時, 身體移到玩家畫面上的位置. 會先在背景載好終點的區塊 (最多等 10 秒) 再放人, 落在地形裡或世界底部以下時放到正上方的地表.
 - 停住中的身體不移動, 也不累積摔落距離; 伺服器傳送玩家, 玩家死亡或換世界時立刻結束停住.
 - 預設不在地獄這類有頂的維度啟動, 可設定讓管理員略過, 每次停住與放回都寫進伺服器日誌.
+- 開放速度 (1.1.0 起, 預設關閉): 設定 `client-speed-limit` 後, 伺服器告訴玩家的客戶端模組在這裡可以飛多快. 原初在別人的伺服器預設限速一倍音速 (每秒 314 格), 4.2.0 起收到後改用伺服器開放的上限, 玩家不必另裝擴充. 只在玩家會被停住的地方生效 (略過的管理員與預設的有頂維度不算).
 
 ### 安裝
 
-1. 到原初的 [Release 1.20.4](https://github.com/YuYue71/origo/releases/tag/1.20.4) 下載 `high-speed-chunk-guard-1.0.0+mc1.20.4.jar`.
+1. 到原初的 [Release 1.20.4](https://github.com/YuYue71/origo/releases/tag/1.20.4) 下載 `high-speed-chunk-guard-1.1.0+mc1.20.4.jar`.
 2. 伺服器需要 Fabric Loader 0.15 以上與 Fabric API. 把 JAR 放進伺服器的 `mods` 資料夾後重啟.
-3. 第一次啟動會建立設定檔 `config/high-speed-chunk-guard.yml`.
+3. 第一次啟動會建立設定檔 `config/high-speed-chunk-guard.yml`. 從 1.0.0 升級時既有設定檔不會自動加新項目, 要用 `client-speed-limit` 時請自己加一行.
 
 玩家端不必安裝. 模組只在專用伺服器載入, 單人與區網世界不受影響.
 
@@ -48,6 +49,7 @@ High Speed Chunk Guard 是 Minecraft Java 1.20.4 的 Fabric 伺服器模組, 給
 | `ceiling-dimensions` | `false` | 在地獄這類有頂的維度也停住 |
 | `exempt-ops` | `false` | 管理員 (權限等級 2 以上) 永遠不停住 |
 | `log` | `true` | 每次停住與放回都寫進伺服器日誌 |
+| `client-speed-limit` | `0` | 開放給玩家客戶端模組的速度 (格/秒): `0` 不告知, `-1` 不限; 開放時 `start-speed` 請保持在 340 以下, 超過約 340 格/秒原版會把玩家拉回 |
 
 | 指令 | 作用 |
 | --- | --- |
@@ -78,12 +80,13 @@ It was made for the Elytra experience of [Origo](https://github.com/YuYue71/orig
 - Resume: when they slow below `resume-speed` (67 blocks per second by default), land, stop gliding, send no movement for 5 seconds or leave the game, their body moves to where their screen shows them. The chunks there load in the background first (for up to 10 seconds); a spot inside terrain or below the bottom of the world is moved up to the surface above it.
 - A parked body does not move or build up fall distance. A teleport by the server, death or a change of world ends the park at once.
 - Off in dimensions with a roof such as the Nether by default, with an option to never park operators, and each park and resume written to the server log.
+- Open speed (since 1.1.0, off by default): with `client-speed-limit` set, the server tells players' client mods how fast they may fly here. Origo keeps under Mach 1 (314 blocks per second) on other people's servers, and from 4.2.0 takes the server's limit instead once told, so players need no add-on. It holds only where players are parked (not for exempt operators, nor in roofed dimensions by default).
 
 ### Installation
 
-1. Download `high-speed-chunk-guard-1.0.0+mc1.20.4.jar` from Origo's [release 1.20.4](https://github.com/YuYue71/origo/releases/tag/1.20.4).
+1. Download `high-speed-chunk-guard-1.1.0+mc1.20.4.jar` from Origo's [release 1.20.4](https://github.com/YuYue71/origo/releases/tag/1.20.4).
 2. The server needs Fabric Loader 0.15 or newer and Fabric API. Put the JAR in the server's `mods` folder and restart it.
-3. The first start writes the settings file `config/high-speed-chunk-guard.yml`.
+3. The first start writes the settings file `config/high-speed-chunk-guard.yml`. An upgrade from 1.0.0 does not add new settings to an existing file; add a `client-speed-limit` line yourself to use it.
 
 Players need nothing. The mod loads on dedicated servers only; singleplayer and LAN worlds are not affected.
 
@@ -103,6 +106,7 @@ The settings file is `config/high-speed-chunk-guard.yml`; after editing it, run 
 | `ceiling-dimensions` | `false` | Also park players in dimensions with a roof, such as the Nether |
 | `exempt-ops` | `false` | Never park operators (permission level 2 and up) |
 | `log` | `true` | Write each park and resume to the server log |
+| `client-speed-limit` | `0` | The speed opened to players' client mods (blocks per second): `0` tells nothing, `-1` means no limit. While it is open, keep `start-speed` under 340; past about 340 blocks per second vanilla pulls players back |
 
 | Command | Effect |
 | --- | --- |
