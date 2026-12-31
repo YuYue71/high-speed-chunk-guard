@@ -1,5 +1,6 @@
 package tw.yuyue.chunkguard;
 
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -23,6 +24,7 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.Heightmap;
 import net.minecraft.world.World;
 import net.minecraft.world.border.WorldBorder;
+import tw.yuyue.chunkguard.mixin.TrackersAccessor;
 
 /**
  * Parking: the server half of a hyperspeed cruise (ported from Origo's single player cruise, where the integrated
@@ -54,8 +56,13 @@ import net.minecraft.world.border.WorldBorder;
  * Risk: the server trusts the client's end spot and skips every movement check in between (GuardConfig's file says
  * so); only for servers that already trust movement. A resume that waited LOAD_WAIT_MS in vain, and one on leaving
  * the game (which cannot wait), load the end chunks at once on the server thread: a stall, but one spot.
- * Depends on: GuardConfig, ChunkGuard (log). Mixins: MoveMixin (onMove, onTeleport, onDisconnect), TravelMixin
- * (parked).
+ * Others see a parked player where the client is, not where the body waits (user request 2026-12-31: a friend
+ * spectating or riding a flyer should see the flight): the packets about the player, and about whoever rides them,
+ * carry that spot (seenAt). The bodies of the riders and of spectators looking through the player's eyes wait with the
+ * player's, so they load no chunks either, and a rider who gets off is back where the body waits. The body does not
+ * move along for real because in unloaded chunks fireworks do not run and vanilla's block checks load chunks at once.
+ * Depends on: GuardConfig, ChunkGuard (log), Watchers. Mixins: MoveMixin (onMove, onTeleport, onDisconnect),
+ * TravelMixin (parked), SeenMixin and TrackerMixin (seenAt), TrackersAccessor (refreshWatchers).
  * Server thread only: MoveMixin's move hook runs after forceMainThread, its disconnect hook inside vanilla's
  * onDisconnected, and the tick and the commands run there. Fabric's own disconnect event is not used: it can fire
  * first on a network thread, where nothing here may be touched (user test 2026-12-30: a parked player left unresumed).
@@ -245,6 +252,10 @@ public final class Parking {
             if (Float.isFinite(yaw) && Float.isFinite(pitch)) {
                 park.yaw = yaw;
                 park.pitch = MathHelper.clamp(pitch, -90.0f, 90.0f);
+                // Vanilla sends others the body's look, so it turns with the client; only its spot stays.
+                player.setYaw(park.yaw);
+                player.setPitch(park.pitch);
+                player.setHeadYaw(park.yaw);
             }
         }
         String reason = null;
@@ -306,12 +317,38 @@ public final class Parking {
             } else if (now - park.lastPacket > SILENCE_MS) {
                 requestResume(player, park, "sent no movement for " + SILENCE_MS / 1000 + " s");
             }
+            if (player != null && PARKED.containsKey(id)) refreshWatchers(player);
         }
     }
 
     /** TravelMixin: whether this entity is a parked player, whose body must neither glide nor gather fall distance. */
     public static boolean parked(Entity entity) {
         return !PARKED.isEmpty() && entity instanceof ServerPlayerEntity player && PARKED.containsKey(player.getUuid());
+    }
+
+    /**
+     * SeenMixin and TrackerMixin: where others see this entity when that is not where it is, so the client's spot of a
+     * parked player, and the same distance from it for whatever rides them; null for every other entity.
+     */
+    public static Vec3d seenAt(Entity entity) {
+        if (PARKED.isEmpty() || !(entity.getRootVehicle() instanceof ServerPlayerEntity player)) return null;
+        Park park = PARKED.get(player.getUuid());
+        if (park == null) return null;
+        Vec3d spot = new Vec3d(park.x, park.y, park.z);
+        return entity == player ? spot : spot.add(entity.getPos().subtract(player.getPos()));
+    }
+
+    /**
+     * Works out who sees a parked player and their riders once a tick: vanilla does it only when a body changes
+     * sections, which a waiting one never does.
+     */
+    private static void refreshWatchers(ServerPlayerEntity player) {
+        ServerWorld world = player.getServerWorld();
+        Int2ObjectMap<?> trackers =
+                ((TrackersAccessor) world.getChunkManager().threadedAnvilChunkStorage).chunkguard$trackers();
+        player.streamSelfAndPassengers().forEach(entity -> {
+            if (trackers.get(entity.getId()) instanceof Watchers watchers) watchers.chunkguard$refresh(world.getPlayers());
+        });
     }
 
     /** /chunkguard status: one line per parked player. */
@@ -405,6 +442,8 @@ public final class Parking {
         Vec3d spot = freeSpot(world, player, target);
         double away = Math.hypot(x - park.bodyX, z - park.bodyZ);
         player.fallDistance = 0;
+        // Riders of a player who leaves get off here, where their own bodies are, not at the far spot being saved.
+        if (leaving) player.removeAllPassengers();
         if (leaving) {
             if (spot != null) player.refreshPositionAndAngles(spot.x, spot.y, spot.z, park.yaw, park.pitch);
             else reason += ", no free spot there, kept where the body waited";
@@ -423,7 +462,14 @@ public final class Parking {
             player.networkHandler.requestTeleport(player.getX(), player.getY(), player.getZ(), park.yaw, park.pitch);
             reason += ", no free spot there, sent back to where the body waited";
         }
-        if (!leaving) world.getChunkManager().updatePosition(player);
+        if (!leaving) {
+            world.getChunkManager().updatePosition(player);
+            // Riders come along at once; left to their next tick, others would lose sight of them for a moment.
+            for (Entity rider : player.getPassengersDeep()) {
+                rider.getVehicle().updatePassengerPosition(rider);
+                if (rider instanceof ServerPlayerEntity other) world.getChunkManager().updatePosition(other);
+            }
+        }
         if (GuardConfig.log) {
             ChunkGuard.LOG.info("{} resumed after {} s, {} blocks from where they were parked ({})",
                     player.getName().getString(), seconds(Util.getMeasuringTimeMs() - park.since), Math.round(away),

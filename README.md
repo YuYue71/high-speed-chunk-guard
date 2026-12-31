@@ -1,6 +1,6 @@
 # High Speed Chunk Guard
 
-![Version](https://img.shields.io/badge/version-1.1.0-2563eb)
+![Version](https://img.shields.io/badge/version-1.2.0-2563eb)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 ![Fabric](https://img.shields.io/badge/Fabric-server-475569)
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.20.4-16a34a)
@@ -19,7 +19,8 @@ High Speed Chunk Guard 是 Minecraft Java 1.20.4 的 Fabric 伺服器模組, 給
 
 ### 功能
 
-- 停住: 滑翔速度超過 `start-speed` (預設每秒 200 格) 時, 伺服器不再移動這位玩家, 身體留在原處; 玩家在自己的畫面上照常飛, 只是這段期間看不到新地形, 其他玩家會看到他停在起點.
+- 停住: 滑翔速度超過 `start-speed` (預設每秒 200 格) 時, 伺服器不再移動這位玩家, 身體留在原處; 玩家在自己的畫面上照常飛, 只是這段期間看不到新地形.
+- 看得到飛行 (1.2.0 起): 其他玩家看到的是他真正飛到的位置, 不是留在原處的身體, 沿路仍不載入區塊. 以旁觀者模式附身他, 或用原版騎乘機制坐在他身上的玩家 (例如透過 Player Ladder) 會跟著飛, 中途離開則回到身體所在的起點.
 - 放回: 速度低於 `resume-speed` (預設每秒 67 格), 落地, 不再滑翔, 5 秒沒有移動封包或下線時, 身體移到玩家畫面上的位置. 會先在背景載好終點的區塊 (最多等 10 秒) 再放人, 落在地形裡或世界底部以下時放到正上方的地表.
 - 停住中的身體不移動, 也不累積摔落距離; 伺服器傳送玩家, 玩家死亡或換世界時立刻結束停住.
 - 預設不在地獄這類有頂的維度啟動, 可設定讓管理員略過, 每次停住與放回都寫進伺服器日誌.
@@ -27,7 +28,7 @@ High Speed Chunk Guard 是 Minecraft Java 1.20.4 的 Fabric 伺服器模組, 給
 
 ### 安裝
 
-1. 到原初的 [Release 1.20.4](https://github.com/YuYue71/origo/releases/tag/1.20.4) 下載 `high-speed-chunk-guard-1.1.0+mc1.20.4.jar`.
+1. 到原初的 [Release 1.20.4](https://github.com/YuYue71/origo/releases/tag/1.20.4) 下載 `high-speed-chunk-guard-1.2.0+mc1.20.4.jar`.
 2. 伺服器需要 Fabric Loader 0.15 以上與 Fabric API. 把 JAR 放進伺服器的 `mods` 資料夾後重啟.
 3. 第一次啟動會建立設定檔 `config/high-speed-chunk-guard.yml`. 從 1.0.0 升級時既有設定檔不會自動加新項目, 要用 `client-speed-limit` 時請自己加一行.
 
@@ -76,7 +77,8 @@ It was made for the Elytra experience of [Origo](https://github.com/YuYue71/orig
 
 ### Features
 
-- Park: while a player glides faster than `start-speed` (200 blocks per second by default), the server stops moving them and their body waits where it was. They keep flying on their own screen, but see no new terrain meanwhile, and other players see them wait at the start.
+- Park: while a player glides faster than `start-speed` (200 blocks per second by default), the server stops moving them and their body waits where it was. They keep flying on their own screen, but see no new terrain meanwhile.
+- Visible flight (since 1.2.0): other players see them where they really fly, not the body that waits, and still no chunks load along the way. A spectator looking through their eyes, or a player riding them by vanilla's riding (for example with Player Ladder), flies along, and is back at the start, where the body waits, when they let go midway.
 - Resume: when they slow below `resume-speed` (67 blocks per second by default), land, stop gliding, send no movement for 5 seconds or leave the game, their body moves to where their screen shows them. The chunks there load in the background first (for up to 10 seconds); a spot inside terrain or below the bottom of the world is moved up to the surface above it.
 - A parked body does not move or build up fall distance. A teleport by the server, death or a change of world ends the park at once.
 - Off in dimensions with a roof such as the Nether by default, with an option to never park operators, and each park and resume written to the server log.
@@ -84,7 +86,7 @@ It was made for the Elytra experience of [Origo](https://github.com/YuYue71/orig
 
 ### Installation
 
-1. Download `high-speed-chunk-guard-1.1.0+mc1.20.4.jar` from Origo's [release 1.20.4](https://github.com/YuYue71/origo/releases/tag/1.20.4).
+1. Download `high-speed-chunk-guard-1.2.0+mc1.20.4.jar` from Origo's [release 1.20.4](https://github.com/YuYue71/origo/releases/tag/1.20.4).
 2. The server needs Fabric Loader 0.15 or newer and Fabric API. Put the JAR in the server's `mods` folder and restart it.
 3. The first start writes the settings file `config/high-speed-chunk-guard.yml`. An upgrade from 1.0.0 does not add new settings to an existing file; add a `client-speed-limit` line yourself to use it.
 

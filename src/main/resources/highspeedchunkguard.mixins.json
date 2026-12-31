@@ -3,6 +3,6 @@
   "minVersion": "0.8",
   "package": "tw.yuyue.chunkguard.mixin",
   "compatibilityLevel": "JAVA_17",
-  "mixins": ["MoveMixin", "TravelMixin"],
+  "mixins": ["MoveMixin", "SeenMixin", "TrackerMixin", "TrackersAccessor", "TravelMixin"],
   "injectors": { "defaultRequire": 1 }
 }

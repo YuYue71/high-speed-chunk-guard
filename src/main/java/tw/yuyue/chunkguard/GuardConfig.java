@@ -44,7 +44,8 @@ public final class GuardConfig {
             # High Speed Chunk Guard
             # While a player glides faster than start-speed, the server stops moving them along with their client:
             # their body waits where it was, so no chunks load or generate along their path, while they keep flying on
-            # their own screen (they see no new terrain meanwhile, and other players see them wait at the start).
+            # their own screen (they see no new terrain meanwhile). Other players see them where they fly, and a
+            # spectator looking through their eyes or a player riding them flies along.
             # When they slow below resume-speed, land, run out of elytra or leave the game, the body moves to where the
             # client is, onto the surface if that spot is inside terrain, and chunks load there again.
             # The server takes the client's word for where it ended up, so use this only on a server that already

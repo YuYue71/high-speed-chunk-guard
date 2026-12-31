@@ -3,7 +3,7 @@
   "id": "highspeedchunkguard",
   "version": "${version}",
   "name": "High Speed Chunk Guard",
-  "description": "Server side: while a player glides faster than a set speed, the server stops moving them along with their client, so no chunks load or generate along their path; when they slow down they are moved to where they are.",
+  "description": "Server side: while a player glides faster than a set speed, the server stops moving them along with their client, so no chunks load or generate along their path, while others still see them fly; when they slow down they are moved to where they are.",
   "authors": ["YuYueSama"],
   "contact": {
     "sources": "https://github.com/YuYue71/high-speed-chunk-guard",
